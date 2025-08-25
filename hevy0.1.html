@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hevy Lite — MVP+</title>
+  <style>
+    :root { --bg:#0f172a; --card:#111827; --muted:#94a3b8; --text:#e5e7eb; --accent:#22c55e; --accent2:#60a5fa; --danger:#ef4444; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Arial; background: var(--bg); color: var(--text); }
+    header { position: sticky; top:0; background: rgba(17,24,39,0.8); backdrop-filter: blur(8px); border-bottom: 1px solid #1f2937; z-index:10; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 22px; margin: 0; }
+    .tabs { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+    .tab { padding:10px 14px; border:1px solid #1f2937; border-radius:12px; background:#0b1220; cursor:pointer; user-select:none; }
+    .tab.active { background: #0a192f; border-color:#334155; }
+    .card { background: var(--card); border:1px solid #1f2937; border-radius:16px; padding:16px; margin-top:16px; }
+    label { display:block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input, textarea, select { width:100%; background:#0b1220; color:var(--text); border:1px solid #1f2937; border-radius:10px; padding:10px; outline:none; }
+    input:focus, textarea:focus, select:focus { border-color:#334155; }
+    .row { display:grid; gap:12px; }
+    @media (min-width: 720px) { .row-2 { grid-template-columns: 1fr 1fr; } .row-3 { grid-template-columns: 1fr 1fr 1fr; } .row-4 { grid-template-columns: repeat(4, 1fr); } }
+    button { background:#0b1220; color:var(--text); border:1px solid #1f2937; border-radius:10px; padding:10px 14px; cursor:pointer; }
+    button.primary { background: linear-gradient(90deg, var(--accent), #16a34a); border:none; color:#052e16; font-weight:700; }
+    button.secondary { border-color:#334155; }
+    button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    button.danger { background: transparent; border-color:#3f1d1d; color:#fecaca; }
+    .flex { display:flex; gap:8px; align-items:center; }
+    .between { justify-content: space-between; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .tag { font-size: 12px; padding:4px 8px; border-radius:999px; background:#0b1220; border:1px solid #1f2937; color:#cbd5e1; }
+    .exercise { border:1px dashed #334155; border-radius:14px; padding:12px; margin-top:10px; }
+    table { width:100%; border-collapse: collapse; }
+    th, td { border-bottom:1px solid #1f2937; padding:8px; text-align:left; vertical-align: top; }
+    th { color:#cbd5e1; font-size:13px; }
+    .empty { text-align:center; padding:24px; color: var(--muted); border:1px dashed #334155; border-radius:12px; }
+    details { background:#0b1220; border:1px solid #1f2937; border-radius:12px; padding:10px 12px; }
+    summary { cursor:pointer; font-weight:600; }
+    .spacer { height: 10px; }
+    .chip { padding:6px 10px; border-radius:999px; border:1px solid #334155; background:#0b1220; font-size:12px; }
+    .grid-auto { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap:12px; }
+    .stat { background:#0b1220; border:1px solid #1f2937; border-radius:12px; padding:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="flex between">
+        <h1>Hevy Lite — Seguimiento de entrenos</h1>
+        <div class="flex" style="gap:4px">
+          <button class="ghost" id="btnExport">Exportar JSON</button>
+          <label class="ghost" for="importFile" style="cursor:pointer">Importar</label>
+          <input type="file" id="importFile" accept="application/json" style="display:none" />
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab active" data-tab="new">Nueva sesión</div>
+        <div class="tab" data-tab="history">Historial</div>
+        <div class="tab" data-tab="metrics">Métricas</div>
+        <div class="tab" data-tab="templates">Plantillas</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Nueva Sesión -->
+    <section id="tab-new" class="card">
+      <div class="row row-3">
+        <div>
+          <label>Fecha</label>
+          <input type="date" id="wDate" />
+        </div>
+        <div>
+          <label>Nombre de la sesión (opcional)</label>
+          <input type="text" id="wName" placeholder="Pecho y tríceps" />
+        </div>
+        <div>
+          <label>Notas</label>
+          <input type="text" id="wNotes" placeholder="Dormí bien, objetivo progresar en press banca" />
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+      <div class="flex between">
+        <h3 style="margin:0">Ejercicios</h3>
+        <div class="flex">
+          <button class="secondary" id="saveAsTemplate">Guardar como plantilla</button>
+          <button class="ghost" id="resetSession">Limpiar</button>
+        </div>
+      </div>
+
+      <div class="row row-3">
+        <div>
+          <label>Nombre del ejercicio</label>
+          <input type="text" id="exName" placeholder="Press banca" />
+        </div>
+        <div>
+          <label>Grupo (opcional)</label>
+          <select id="exGroup">
+            <option value="">—</option>
+            <option>Pecho</option>
+            <option>Espalda</option>
+            <option>Hombro</option>
+            <option>Bíceps</option>
+            <option>Tríceps</option>
+            <option>Pierna</option>
+            <option>Glúteo</option>
+            <option>Core</option>
+            <option>Cardio</option>
+          </select>
+        </div>
+        <div class="flex" style="align-items:flex-end;">
+          <button class="secondary" id="addExercise">Añadir ejercicio</button>
+        </div>
+      </div>
+
+      <div id="exerciseList"></div>
+
+      <div class="spacer"></div>
+      <div class="flex between">
+        <div class="muted">Consejo: añade al menos 1 serie por ejercicio antes de guardar.</div>
+        <div class="flex" style="gap:8px">
+          <span id="editBadge" class="chip" style="display:none">Editando sesión existente</span>
+          <button class="primary" id="saveWorkout">Guardar sesión</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Historial -->
+    <section id="tab-history" class="card" style="display:none">
+      <div class="row row-4">
+        <div>
+          <label>Desde</label>
+          <input type="date" id="fFrom" />
+        </div>
+        <div>
+          <label>Hasta</label>
+          <input type="date" id="fTo" />
+        </div>
+        <div>
+          <label>Grupo</label>
+          <select id="fGroup">
+            <option value="">Cualquiera</option>
+            <option>Pecho</option><option>Espalda</option><option>Hombro</option><option>Bíceps</option><option>Tríceps</option><option>Pierna</option><option>Glúteo</option><option>Core</option><option>Cardio</option>
+          </select>
+        </div>
+        <div>
+          <label>Buscar ejercicio</label>
+          <input type="text" id="fQuery" placeholder="press, sentadilla..." />
+        </div>
+      </div>
+      <div class="flex" style="margin-top:10px">
+        <button id="applyFilters" class="secondary">Aplicar filtros</button>
+        <button id="clearFilters" class="ghost">Limpiar</button>
+      </div>
+      <div id="history"></div>
+    </section>
+
+    <!-- Métricas -->
+    <section id="tab-metrics" class="card" style="display:none">
+      <div id="metricsWrap"></div>
+    </section>
+
+    <!-- Plantillas -->
+    <section id="tab-templates" class="card" style="display:none">
+      <div class="flex between">
+        <h3 style="margin:0">Plantillas de rutina</h3>
+        <div class="flex">
+          <button id="saveTemplateFromCurrent" class="secondary">Guardar la sesión actual como plantilla</button>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div id="tplList"></div>
+      <div class="spacer"></div>
+      <details>
+        <summary>Plantillas de ejemplo (cargar)</summary>
+        <div class="flex" style="gap:8px; flex-wrap:wrap; margin-top:10px">
+          <button class="secondary tpl-demo" data-demo="fullbody">Full Body</button>
+          <button class="secondary tpl-demo" data-demo="push">Push</button>
+          <button class="secondary tpl-demo" data-demo="pull">Pull</button>
+          <button class="secondary tpl-demo" data-demo="legs">Piernas</button>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <template id="exerciseTmpl">
+    <div class="exercise" data-ex-id="">
+      <div class="flex between">
+        <div class="flex" style="gap:10px">
+          <strong class="ex-title"></strong>
+          <span class="tag ex-group" style="display:none"></span>
+        </div>
+        <div class="flex">
+          <button class="ghost add-set">+ Serie</button>
+          <button class="danger remove-ex">Borrar</button>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <table class="sets-table">
+        <thead>
+          <tr><th>#</th><th>Reps</th><th>Peso</th><th>Notas</th><th></th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </template>
+
+  <template id="setRowTmpl">
+    <tr>
+      <td class="idx"></td>
+      <td><input type="number" min="0" step="1" class="input-reps" placeholder="10"/></td>
+      <td><input type="number" min="0" step="0.5" class="input-weight" placeholder="40"/></td>
+      <td><input type="text" class="input-notes" placeholder="RPE 8"/></td>
+      <td><button class="danger remove-set">✕</button></td>
+    </tr>
+  </template>
+
+  <script>
+    // --- PWA (opcional; requiere servir la app por https o localhost) ---
+    (function setupPWA(){
+      try {
+        // Manifest dinámico (para no crear archivo separado)
+        const manifest = {
+          name: "Hevy Lite",
+          short_name: "HevyLite",
+          start_url: ".",
+          display: "standalone",
+          background_color: "#0f172a",
+          theme_color: "#0f172a",
+          icons: []
+        };
+        const mBlob = new Blob([JSON.stringify(manifest)], {type:'application/manifest+json'});
+        const mUrl = URL.createObjectURL(mBlob);
+        const link = document.createElement('link');
+        link.rel = 'manifest'; link.href = mUrl; document.head.appendChild(link);
+
+        // Service Worker mínimo
+        if ('serviceWorker' in navigator && location.protocol !== 'file:'){
+          const swCode = `self.addEventListener('install', e=> self.skipWaiting()); self.addEventListener('activate', e=> self.clients.claim());`;
+          const swBlob = new Blob([swCode], {type:'text/javascript'});
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl);
+        }
+      } catch(e){ /* no-op */ }
+    })();
+
+    // --- Utilidades de almacenamiento ---
+    const STORAGE_KEY = 'hevyLite.workouts.v1';
+    const TPL_KEY = 'hevyLite.templates.v1';
+    const getAll = () => JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    const setAll = (arr) => localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+    const getTpls = () => JSON.parse(localStorage.getItem(TPL_KEY) || '[]');
+    const setTpls = (arr) => localStorage.setItem(TPL_KEY, JSON.stringify(arr));
+
+    // --- Pestañas ---
+    document.querySelectorAll('.tab').forEach(t => {
+      t.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        const tab = t.dataset.tab;
+        document.getElementById('tab-new').style.display = (tab === 'new') ? 'block' : 'none';
+        document.getElementById('tab-history').style.display = (tab === 'history') ? 'block' : 'none';
+        document.getElementById('tab-metrics').style.display = (tab === 'metrics') ? 'block' : 'none';
+        document.getElementById('tab-templates').style.display = (tab === 'templates') ? 'block' : 'none';
+        if (tab === 'history') renderHistory();
+        if (tab === 'metrics') renderMetrics();
+        if (tab === 'templates') renderTemplates();
+      });
+    });
+
+    // --- Estado temporal de la sesión actual ---
+    const state = { exercises: [], editingId: null };
+
+    // Set fecha por defecto = hoy
+    document.getElementById('wDate').valueAsDate = new Date();
+
+    // Añadir ejercicio
+    document.getElementById('addExercise').addEventListener('click', () => {
+      const name = document.getElementById('exName').value.trim();
+      const group = document.getElementById('exGroup').value.trim();
+      if (!name) { alert('Pon un nombre al ejercicio'); return; }
+      const exId = 'ex_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      state.exercises.push({ id: exId, name, group, sets: [] });
+      document.getElementById('exName').value = '';
+      renderExercises();
+    });
+
+    document.getElementById('resetSession').addEventListener('click', () => {
+      if (!confirm('¿Limpiar la sesión en edición?')) return;
+      resetSession();
+    });
+
+    function resetSession(){
+      state.exercises = [];
+      state.editingId = null;
+      document.getElementById('wName').value = '';
+      document.getElementById('wNotes').value = '';
+      document.getElementById('wDate').valueAsDate = new Date();
+      document.getElementById('editBadge').style.display = 'none';
+      renderExercises();
+    }
+
+    function renderExercises(){
+      const list = document.getElementById('exerciseList');
+      list.innerHTML = '';
+      if (state.exercises.length === 0){
+        list.innerHTML = `<div class="empty">Aún no hay ejercicios añadidos</div>`;
+        return;
+      }
+      const tmpl = document.getElementById('exerciseTmpl');
+      state.exercises.forEach(ex => {
+        const node = tmpl.content.cloneNode(true);
+        const root = node.querySelector('.exercise');
+        root.dataset.exId = ex.id;
+        root.querySelector('.ex-title').textContent = ex.name;
+        const g = root.querySelector('.ex-group');
+        if (ex.group){ g.textContent = ex.group; g.style.display = 'inline-block'; }
+        // botones
+        root.querySelector('.add-set').addEventListener('click', () => addSet(ex.id));
+        root.querySelector('.remove-ex').addEventListener('click', () => removeExercise(ex.id));
+        // sets
+        const tbody = node.querySelector('tbody');
+        ex.sets.forEach((s, i) => tbody.appendChild(renderSetRow(ex.id, s, i)));
+        list.appendChild(node);
+      });
+    }
+
+    function renderSetRow(exId, set, index){
+      const tmpl = document.getElementById('setRowTmpl');
+      const node = tmpl.content.cloneNode(true);
+      const tr = node.querySelector('tr');
+      tr.querySelector('.idx').textContent = index + 1;
+      const reps = tr.querySelector('.input-reps');
+      const weight = tr.querySelector('.input-weight');
+      const notes = tr.querySelector('.input-notes');
+      reps.value = set.reps ?? '';
+      weight.value = set.weight ?? '';
+      notes.value = set.notes ?? '';
+      reps.addEventListener('input', () => set.reps = parseInt(reps.value || 0));
+      weight.addEventListener('input', () => set.weight = parseFloat(weight.value || 0));
+      notes.addEventListener('input', () => set.notes = notes.value);
+      tr.querySelector('.remove-set').addEventListener('click', () => removeSet(exId, index));
+      return tr;
+    }
+
+    function addSet(exId){
+      const ex = state.exercises.find(x => x.id === exId);
+      if (!ex) return;
+      ex.sets.push({ reps: 10, weight: 0, notes: '' });
+      renderExercises();
+    }
+
+    function removeExercise(exId){
+      state.exercises = state.exercises.filter(x => x.id !== exId);
+      renderExercises();
+    }
+
+    function removeSet(exId, idx){
+      const ex = state.exercises.find(x => x.id === exId);
+      if (!ex) return;
+      ex.sets.splice(idx, 1);
+      renderExercises();
+    }
+
+    // Guardar (crear o actualizar)
+    document.getElementById('saveWorkout').addEventListener('click', () => {
+      const date = document.getElementById('wDate').value;
+      const name = document.getElementById('wName').value.trim();
+      const notes = document.getElementById('wNotes').value.trim();
+      if (!date) { alert('Falta la fecha'); return; }
+      if (state.exercises.length === 0) { alert('Añade al menos un ejercicio'); return; }
+      const hasSets = state.exercises.some(e => e.sets.length > 0);
+      if (!hasSets) { alert('Añade al menos una serie'); return; }
+
+      const workouts = getAll();
+      if (state.editingId){
+        const idx = workouts.findIndex(w => w.id === state.editingId);
+        if (idx !== -1){
+          workouts[idx] = {
+            id: state.editingId,
+            date, name, notes,
+            exercises: state.exercises.map(e => ({ name: e.name, group: e.group, sets: e.sets }))
+          };
+        }
+      } else {
+        const workout = {
+          id: 'w_' + Date.now(),
+          date, name, notes,
+          exercises: state.exercises.map(e => ({ name: e.name, group: e.group, sets: e.sets }))
+        };
+        workouts.push(workout);
+      }
+      setAll(workouts);
+      alert('Sesión guardada ✅');
+      resetSession();
+    });
+
+    // Historial con filtros y edición
+    function renderHistory(){
+      const wrap = document.getElementById('history');
+      const data = applyHistoryFilters(getAll()).sort((a,b) => (a.date < b.date ? 1 : -1));
+      if (data.length === 0){
+        wrap.innerHTML = `<div class=\"empty\">Sin resultados</div>`;
+        return;
+      }
+      wrap.innerHTML = '';
+      data.forEach(w => {
+        const totalSets = w.exercises.reduce((acc, e) => acc + e.sets.length, 0);
+        const title = `${w.date} — ${w.name || 'Entrenamiento'}`;
+        const detailsEl = document.createElement('details');
+        const sum = document.createElement('summary');
+        sum.textContent = title;
+        const meta = document.createElement('div');
+        meta.className = 'muted';
+        meta.style.margin = '6px 0 10px 0';
+        meta.textContent = `${w.exercises.length} ejercicios • ${totalSets} series` + (w.notes ? ` • Notas: ${w.notes}` : '');
+
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        thead.innerHTML = '<tr><th>Ejercicio</th><th>Grupo</th><th>Series</th></tr>';
+        const tbody = document.createElement('tbody');
+        w.exercises.forEach(e => {
+          const tr = document.createElement('tr');
+          const td1 = document.createElement('td'); td1.textContent = e.name;
+          const td2 = document.createElement('td'); td2.textContent = e.group || '';
+          const td3 = document.createElement('td');
+          td3.innerHTML = e.sets.map((s,i) => `${i+1}) ${s.reps}x${s.weight}${s.notes? ' ('+s.notes+')':''}`).join('<br>');
+          tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+          tbody.appendChild(tr);
+        });
+        table.appendChild(thead); table.appendChild(tbody);
+
+        const actions = document.createElement('div');
+        actions.className = 'flex between';
+        actions.style.marginTop = '10px';
+        const left = document.createElement('div');
+        left.innerHTML = '';
+        const right = document.createElement('div');
+        const editBtn = document.createElement('button'); editBtn.className = 'secondary'; editBtn.textContent = 'Editar';
+        editBtn.addEventListener('click', () => editWorkout(w.id));
+        const del = document.createElement('button'); del.className = 'danger'; del.textContent = 'Eliminar sesión';
+        del.addEventListener('click', () => deleteWorkout(w.id));
+        right.appendChild(editBtn); right.appendChild(del);
+        actions.appendChild(left); actions.appendChild(right);
+
+        detailsEl.appendChild(sum);
+        detailsEl.appendChild(meta);
+        detailsEl.appendChild(table);
+        detailsEl.appendChild(actions);
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.appendChild(detailsEl);
+        wrap.appendChild(card);
+      });
+    }
+
+    function editWorkout(id){
+      const all = getAll();
+      const w = all.find(x => x.id === id);
+      if (!w) return;
+      // Cargar en el editor
+      state.exercises = w.exercises.map(e => ({ id: 'ex_' + Math.random().toString(36).slice(2,8), name: e.name, group: e.group, sets: e.sets.map(s=>({ ...s })) }));
+      state.editingId = w.id;
+      document.getElementById('wDate').value = w.date;
+      document.getElementById('wName').value = w.name || '';
+      document.getElementById('wNotes').value = w.notes || '';
+      document.getElementById('editBadge').style.display = 'inline-block';
+      // Cambiar a pestaña de edición
+      document.querySelector('.tab.active')?.classList.remove('active');
+      document.querySelector('.tab[data-tab="new"]').classList.add('active');
+      document.getElementById('tab-new').style.display = 'block';
+      document.getElementById('tab-history').style.display = 'none';
+      document.getElementById('tab-metrics').style.display = 'none';
+      document.getElementById('tab-templates').style.display = 'none';
+      renderExercises();
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+
+    function deleteWorkout(id){
+      if (!confirm('¿Eliminar esta sesión?')) return;
+      const data = getAll().filter(w => w.id !== id);
+      setAll(data);
+      renderHistory();
+    }
+
+    // Filtros
+    document.getElementById('applyFilters').addEventListener('click', renderHistory);
+    document.getElementById('clearFilters').addEventListener('click', () => {
+      document.getElementById('fFrom').value = '';
+      document.getElementById('fTo').value = '';
+      document.getElementById('fGroup').value = '';
+      document.getElementById('fQuery').value = '';
+      renderHistory();
+    });
+
+    function applyHistoryFilters(list){
+      const from = document.getElementById('fFrom').value;
+      const to = document.getElementById('fTo').value;
+      const group = document.getElementById('fGroup').value.trim().toLowerCase();
+      const q = document.getElementById('fQuery').value.trim().toLowerCase();
+      return list.filter(w => {
+        if (from && w.date < from) return false;
+        if (to && w.date > to) return false;
+        if (group){
+          const any = w.exercises.some(e => (e.group||'').toLowerCase() === group);
+          if (!any) return false;
+        }
+        if (q){
+          const any = w.exercises.some(e => e.name.toLowerCase().includes(q));
+          if (!any) return false;
+        }
+        return true;
+      });
+    }
+
+    // Métricas / PRs
+    function renderMetrics(){
+      const wrap = document.getElementById('metricsWrap');
+      const all = getAll();
+      if (all.length === 0){ wrap.innerHTML = '<div class="empty">Aún no hay datos</div>'; return; }
+      // Mapear por ejercicio
+      const map = new Map();
+      all.forEach(w => w.exercises.forEach(e => {
+        const key = e.name.trim();
+        if (!map.has(key)) map.set(key, []);
+        e.sets.forEach(s => map.get(key).push({ date: w.date, reps: +s.reps||0, weight: +s.weight||0 }));
+      }));
+
+      // Construir tarjetas de PR
+      const cards = [];
+      map.forEach((sets, name) => {
+        const pr = sets.reduce((m,s)=> s.weight>m ? s.weight : m, 0);
+        const volume = sets.reduce((acc,s)=> acc + (s.reps*s.weight), 0);
+        // Última sesión y mejor marca por fecha
+        sets.sort((a,b)=> a.date.localeCompare(b.date));
+        const last = sets[sets.length-1];
+        const html = `<div class="stat"><div class="flex between"><strong>${name}</strong><span class="tag">PR: ${pr}</span></div>
+          <div class="muted">Volumen total: ${volume.toFixed(1)}</div>
+          <div class="muted">Último registro (${last.date}): ${last.reps} reps × ${last.weight}</div></div>`;
+        cards.push(html);
+      });
+      wrap.innerHTML = `<div class="grid-auto">${cards.join('')}</div>`;
+    }
+
+    // Plantillas
+    function renderTemplates(){
+      const list = document.getElementById('tplList');
+      const tpls = getTpls();
+      if (tpls.length === 0){ list.innerHTML = '<div class="empty">No hay plantillas guardadas</div>'; return; }
+      list.innerHTML = '';
+      tpls.forEach(t => {
+        const card = document.createElement('div'); card.className = 'card';
+        const top = document.createElement('div'); top.className = 'flex between';
+        const left = document.createElement('div'); left.innerHTML = `<strong>${t.name}</strong> <span class="muted">(${t.exercises.length} ejercicios)</span>`;
+        const right = document.createElement('div');
+        const load = document.createElement('button'); load.className = 'secondary'; load.textContent = 'Cargar en sesión';
+        load.addEventListener('click', () => loadTemplateToSession(t.id));
+        const del = document.createElement('button'); del.className = 'danger'; del.textContent = 'Eliminar';
+        del.addEventListener('click', () => deleteTemplate(t.id));
+        right.appendChild(load); right.appendChild(del);
+        top.appendChild(left); top.appendChild(right);
+
+        const listEx = document.createElement('div'); listEx.style.marginTop = '10px';
+        const ul = document.createElement('ul');
+        t.exercises.forEach(e => { const li = document.createElement('li'); li.textContent = `${e.name}${e.group? ' — '+e.group:''}`; ul.appendChild(li); });
+        listEx.appendChild(ul);
+
+        card.appendChild(top); card.appendChild(listEx);
+        list.appendChild(card);
+      });
+    }
+
+    function saveTemplate(obj){
+      const tpls = getTpls();
+      tpls.push(obj); setTpls(tpls);
+      alert('Plantilla guardada ✅');
+      renderTemplates();
+    }
+
+    function deleteTemplate(id){
+      if (!confirm('¿Eliminar plantilla?')) return;
+      const tpls = getTpls().filter(t => t.id !== id); setTpls(tpls); renderTemplates();
+    }
+
+    function loadTemplateToSession(id){
+      const t = getTpls().find(x=>x.id===id); if (!t) return;
+      if (!confirm('Esto reemplazará los ejercicios de la sesión actual.')) return;
+      state.exercises = t.exercises.map(e => ({ id:'ex_'+Math.random().toString(36).slice(2,8), name:e.name, group:e.group, sets: (e.sets?.length? e.sets.map(s=>({...s})) : []) }));
+      renderExercises();
+      // Volver a pestaña de nueva sesión por si no estamos
+      document.querySelector('.tab.active')?.classList.remove('active');
+      document.querySelector('.tab[data-tab="new"]').classList.add('active');
+      document.getElementById('tab-new').style.display = 'block';
+      document.getElementById('tab-history').style.display = 'none';
+      document.getElementById('tab-metrics').style.display = 'none';
+      document.getElementById('tab-templates').style.display = 'none';
+    }
+
+    document.getElementById('saveTemplateFromCurrent').addEventListener('click', () => {
+      const name = prompt('Nombre de la plantilla:');
+      if (!name) return;
+      if (state.exercises.length === 0){ alert('Añade ejercicios a la sesión antes de guardar la plantilla.'); return; }
+      const obj = { id: 'tpl_'+Date.now(), name, exercises: state.exercises.map(e => ({ name:e.name, group:e.group, sets:e.sets })) };
+      saveTemplate(obj);
+    });
+
+    document.getElementById('saveAsTemplate').addEventListener('click', ()=>{
+      const name = prompt('Nombre de la plantilla:');
+      if (!name) return;
+      const obj = { id: 'tpl_'+Date.now(), name, exercises: state.exercises.map(e => ({ name:e.name, group:e.group, sets:e.sets })) };
+      saveTemplate(obj);
+    });
+
+    // Demos de plantillas
+    const DEMOS = {
+      fullbody: [
+        { name:'Sentadilla', group:'Pierna', sets:[{reps:8, weight:0, notes:''}] },
+        { name:'Press banca', group:'Pecho', sets:[{reps:8, weight:0, notes:''}] },
+        { name:'Remo con barra', group:'Espalda', sets:[{reps:10, weight:0, notes:''}] },
+        { name:'Plancha', group:'Core', sets:[{reps:45, weight:0, notes:'segundos'}] }
+      ],
+      push: [
+        { name:'Press banca', group:'Pecho', sets:[{reps:8, weight:0, notes:''}] },
+        { name:'Press militar', group:'Hombro', sets:[{reps:8, weight:0, notes:''}] },
+        { name:'Fondos', group:'Tríceps', sets:[{reps:10, weight:0, notes:''}] }
+      ],
+      pull: [
+        { name:'Dominadas', group:'Espalda', sets:[{reps:6, weight:0, notes:''}] },
+        { name:'Face pull', group:'Hombro', sets:[{reps:12, weight:0, notes:''}] },
+        { name:'Curl barra', group:'Bíceps', sets:[{reps:10, weight:0, notes:''}] }
+      ],
+      legs: [
+        { name:'Sentadilla', group:'Pierna', sets:[{reps:8, weight:0, notes:''}] },
+        { name:'Peso muerto rumano', group:'Pierna', sets:[{reps:8, weight:0, notes:''}] },
+        { name:'Zancadas', group:'Glúteo', sets:[{reps:12, weight:0, notes:''}] }
+      ]
+    };
+
+    document.querySelectorAll('.tpl-demo').forEach(btn => btn.addEventListener('click', () => {
+      const key = btn.dataset.demo;
+      const exs = DEMOS[key] || [];
+      if (!exs.length) return;
+      if (!confirm('Esto reemplazará los ejercicios de la sesión actual.')) return;
+      state.exercises = exs.map(e => ({ id:'ex_'+Math.random().toString(36).slice(2,8), name:e.name, group:e.group, sets:e.sets.map(s=>({...s})) }));
+      renderExercises();
+      document.querySelector('.tab.active')?.classList.remove('active');
+      document.querySelector('.tab[data-tab="new"]').classList.add('active');
+      document.getElementById('tab-new').style.display = 'block';
+      document.getElementById('tab-history').style.display = 'none';
+      document.getElementById('tab-metrics').style.display = 'none';
+      document.getElementById('tab-templates').style.display = 'none';
+    }));
+
+    // Exportar / Importar
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const payload = { workouts: getAll(), templates: getTpls() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'hevy-lite-backup.json'; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('importFile').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      try {
+        const data = JSON.parse(text);
+        if (Array.isArray(data)){
+          // compat anterior: solo workouts
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } else if (data && typeof data === 'object'){
+          if (data.workouts) localStorage.setItem(STORAGE_KEY, JSON.stringify(data.workouts));
+          if (data.templates) localStorage.setItem(TPL_KEY, JSON.stringify(data.templates));
+        } else {
+          throw new Error('Formato inválido');
+        }
+        alert('Datos importados ✅');
+        renderHistory();
+      } catch(err){
+        alert('Archivo no válido');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    // Render inicial
+    renderExercises();
+  </script>
+</body>
+</html>
